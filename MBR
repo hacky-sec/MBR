@@ -1,0 +1,82 @@
+#!/usr/bin/python3
+"""Open MBR in its own Linux desktop window."""
+
+import sys
+from pathlib import Path
+
+try:
+    import gi
+
+    gi.require_version("Gdk", "3.0")
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("WebKit2", "4.1")
+    from gi.repository import Gdk, Gio, GLib, Gtk, WebKit2
+except (ImportError, ValueError) as error:
+    sys.exit("MBR için python3-gi, gir1.2-gtk-3.0 ve gir1.2-webkit2-4.1 gerekli.\n"
+             f"{error}")
+
+
+class MBRApplication(Gtk.Application):
+    def __init__(self, page):
+        super().__init__(application_id="app.mbr.Desktop")
+        self.page = page
+
+    def do_activate(self):
+        window = self.get_active_window()
+        if window:
+            window.present()
+            return
+
+        data_directory = Path(GLib.get_user_data_dir()) / "mbr"
+        cache_directory = Path(GLib.get_user_cache_dir()) / "mbr"
+        manager = WebKit2.WebsiteDataManager(
+            base_data_directory=str(data_directory),
+            base_cache_directory=str(cache_directory),
+        )
+        context = WebKit2.WebContext.new_with_website_data_manager(manager)
+        web_view = WebKit2.WebView.new_with_context(context)
+        web_view.get_settings().set_enable_html5_local_storage(True)
+        web_view.connect("decide-policy", self.open_link)
+
+        window = Gtk.ApplicationWindow(application=self, title="MBR · Monthly Business Review")
+        window.set_default_size(1180, 780)
+        window.set_size_request(360, 480)
+        icon = self.page.with_name("mbr-logo.png")
+        if icon.is_file():
+            window.set_icon_from_file(str(icon))
+        window.add(web_view)
+        web_view.load_uri(self.page.as_uri())
+        window.show_all()
+
+    @staticmethod
+    def open_link(_view, decision, decision_type):
+        if decision_type != WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION:
+            return False
+        action = decision.get_navigation_action()
+        uri = action.get_request().get_uri()
+        decision.ignore()
+        if action.is_user_gesture() and uri.startswith(("http://", "https://")):
+            try:
+                Gio.AppInfo.launch_default_for_uri(uri, None)
+            except GLib.Error as error:
+                print(f"Bağlantı açılamadı: {error.message}", file=sys.stderr)
+        return True
+
+
+def main():
+    page = Path(__file__).resolve().with_name("index.html")
+    if not page.is_file():
+        sys.exit("MBR ile index.html aynı klasörde olmalı.")
+
+    GLib.set_prgname("app.mbr.Desktop")
+    GLib.set_application_name("MBR")
+    Gdk.set_program_class("app.mbr.Desktop")
+    display_available, _ = Gtk.init_check([])
+    if not display_available:
+        sys.exit("MBR bir Linux masaüstü oturumu içinde açılmalı.")
+
+    return MBRApplication(page).run(None)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

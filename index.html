@@ -1,0 +1,955 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="MBR ile iş görevlerini planla ve günlük ilerlemeni takip et.">
+  <title>MBR | Monthly Business Review</title>
+  <link rel="icon" href="mbr-logo.png">
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #090909; --surface: #141414; --raised: #1d1d1d;
+      --text: #f4f5f4; --muted: #aeb5af; --border: #303430;
+      --accent: #39d879; --on-accent: #07170d; --tint: #153422;
+      --on-tint: #cff5dc; --danger: #ff9e9b;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--page); color: var(--text); font: 10pt/1.5 system-ui, sans-serif; }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button, input, select, textarea {
+      color: inherit; border: 1px solid var(--border); border-radius: 9px;
+      background: var(--raised);
+    }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .shell { min-height: 100vh; display: grid; grid-template-columns: 203px minmax(0, 1fr); }
+    aside {
+      background: var(--surface); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 26px; padding: 23px 14px 16px;
+    }
+    .brand { display: flex; gap: 9px; align-items: center; padding: 0 4px; }
+    .mark { width: 32px; height: 32px; flex-shrink: 0; object-fit: contain; }
+    .brand strong { display: block; font-size: 12pt; line-height: 1.2; }
+    .brand small { display: block; color: var(--muted); font-size: inherit; line-height: 1.25; margin-top: 3px; }
+    nav { display: grid; gap: 6px; }
+    nav button {
+      display: flex; align-items: center; gap: 13px; width: 100%;
+      text-align: left; padding: 8px 10px; border: 0; background: transparent;
+    }
+    nav button:hover, .quiet:hover { background: var(--raised); }
+    nav button[aria-current="page"] { background: var(--tint); color: var(--on-tint); font-weight: 650; }
+    .nav-icon {
+      flex: 0 0 18px; width: 18px; height: 18px; display: grid; place-items: center;
+      font-size: 15px; line-height: 1;
+    }
+    .calendar { position: relative; border: 1.5px solid currentColor; border-radius: 4px; }
+    .calendar::before { content: ""; position: absolute; top: 4px; inset-inline: 0; border-top: 1.5px solid currentColor; }
+    .calendar::after { content: ""; position: absolute; top: -3px; inset-inline: 3px; height: 4px; border-inline: 1.5px solid currentColor; }
+    main { width: 100%; max-width: 1250px; margin-inline: auto; padding: 24px clamp(16px, 3vw, 40px); }
+    .heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+    h1, h2, p { margin: 0; }
+    h1, h2 { font-size: 12pt; line-height: 1.25; }
+    .sub { color: var(--muted); margin-top: 4px; }
+    .primary { border-color: transparent; background: var(--accent); color: var(--on-accent); font-weight: 730; padding: 7px 12px; white-space: nowrap; }
+    .primary:hover { filter: brightness(.93); }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 13px 16px; margin-bottom: 12px; }
+    .progress-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    #percent { color: var(--on-tint); background: var(--tint); padding: 2px 8px; border-radius: 6px; font-weight: 700; }
+    progress { display: block; width: 100%; height: 8px; margin-top: 10px; appearance: none; border: 0; border-radius: 99px; background: var(--border); overflow: hidden; }
+    progress::-webkit-progress-bar { background: var(--border); }
+    progress::-webkit-progress-value { background: var(--accent); border-radius: 99px; }
+    progress::-moz-progress-bar { background: var(--accent); border-radius: 99px; }
+    .chip { background: var(--tint); color: var(--on-tint); border-radius: 999px; padding: 2px 8px; overflow-wrap: anywhere; max-width: 145px; }
+    .when { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .quiet { background: transparent; padding: 4px 7px; }
+    .empty { color: var(--muted); padding: 10px 0 4px; }
+    #filters { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; margin-bottom: 17px; }
+    input:not(.check), select, textarea { min-width: 0; padding: 7px 9px; }
+    #notice, .editor-notice { color: var(--danger); }
+    #notice { margin-bottom: 16px; }
+    dialog { width: min(460px, calc(100% - 28px)); max-height: calc(100% - 28px); padding: 17px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); }
+    dialog::backdrop { background: #0009; }
+    form { display: grid; gap: 10px; }
+    .form-head, .actions { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+    label { display: grid; gap: 4px; }
+    textarea { resize: vertical; }
+    .action-end { display: flex; justify-content: flex-end; gap: 9px; margin-left: auto; }
+    .delete { color: var(--danger); }
+    @media (max-width: 760px) {
+      .shell { display: block; }
+      aside { gap: 14px; padding: 14px 16px 8px; border-right: 0; border-bottom: 1px solid var(--border); }
+      nav { display: flex; overflow-x: auto; }
+      nav button { white-space: nowrap; width: auto; padding: 8px; }
+      nav .nav-icon { display: none; }
+      main { padding: 24px 16px; }
+    }
+    @media (max-width: 490px) {
+      .primary { padding: 7px 10px; }
+      .card { padding: 12px; }
+      #filters { grid-template-columns: 1fr 1fr; }
+      #search { grid-column: 1 / -1; }
+    }
+      .topline { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .group-title { margin-bottom: 8px; }
+    .task { border-top: 1px solid var(--border); }
+    .task:last-child { margin-bottom: -4px; }
+    .task summary {
+      display: grid; grid-template-columns: minmax(0, 1fr) 80px 105px 85px;
+      align-items: center; gap: 8px; padding: 7px 3px; min-height: 41px;
+      cursor: pointer; list-style: none;
+    }
+    .task summary::-webkit-details-marker { display: none; }
+    .task summary:hover { background: var(--raised); }
+    .task-name { overflow-wrap: anywhere; font-weight: 650; }
+    .task-name::before { content: "▸"; display: inline-block; width: 1em; color: var(--accent); }
+    .task[open] .task-name::before { content: "▾"; }
+    .task.is-done .task-name { color: var(--muted); }
+    .task .chip { justify-self: start; white-space: nowrap; font-size: inherit; }
+    .task-content { padding: 8px 11px 10px; display: grid; gap: 8px; background: var(--raised); border-radius: 8px; margin-bottom: 7px; }
+    .task-content label { display: flex; align-items: center; gap: 7px; }
+    .task-content .task-controls { display: flex; gap: 10px; align-items: center; }
+    .task-note, .deliverable-file { color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .deliverable-file a { color: var(--accent); }
+    .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(123px, 1fr)); margin: 0; gap: 9px; }
+    .card > .meta { margin-top: 9px; }
+    dt { color: var(--muted); }
+    dd { margin: 2px 0 0; overflow-wrap: anywhere; font-weight: 620; }
+    .project-button { width: 100%; text-align: left; }
+    .project-button:hover { background: var(--raised); }
+    .project-button strong { font-size: 12pt; }
+    .project-link { color: var(--accent); border: 0; background: transparent; padding: 3px 1px; margin-bottom: 6px; }
+    .project-ref { display: block; color: var(--muted); font-weight: 400; padding-left: 1em; }
+    .chip.neutral { background: var(--raised); color: var(--text); }
+    .chip.waiting { background: #382c16; color: #f2d899; }
+    .deliveries { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+    .delivery { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
+    .delivery button { text-align: left; overflow-wrap: anywhere; }
+    #header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+    .calendar-bar, .calendar-controls, .calendar-legend {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
+    }
+    .calendar-bar { justify-content: space-between; margin-bottom: 9px; }
+    .calendar-period { min-width: 135px; text-align: center; }
+    .calendar-legend { gap: 13px; margin-bottom: 12px; color: var(--muted); }
+    .calendar-legend label { display: flex; align-items: center; gap: 5px; }
+    .calendar-legend input { accent-color: var(--accent); }
+    .calendar-mode[aria-pressed="true"] { color: var(--on-tint); background: var(--tint); border-color: #2b6844; }
+    .calendar-grid {
+      display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px;
+      padding: 1px; border-radius: 10px; background: var(--border); overflow: hidden;
+    }
+    .calendar-grid-wrap { overflow-x: auto; border-radius: 10px; }
+    .calendar-grid-wrap > .calendar-grid { min-width: 590px; }
+    .calendar-weekday { color: var(--muted); background: var(--surface); text-align: center; padding: 5px 2px; }
+    .calendar-cell { min-height: 97px; min-width: 0; background: var(--surface); padding: 4px; }
+    .calendar-cell.outside { background: #101010; }
+    .calendar-cell.current, .calendar-year-day.current { box-shadow: inset 0 0 0 1px var(--accent); }
+    .calendar-day-label {
+      display: block; width: 100%; background: transparent; border: 0;
+      text-align: left; padding: 3px 4px; margin-bottom: 2px;
+    }
+    .calendar-day-label:hover, .calendar-year-day:hover { background: var(--raised); }
+    .outside .calendar-day-label { color: var(--muted); }
+    .calendar-event {
+      display: block; width: 100%; min-width: 0; text-align: left; margin-bottom: 3px;
+      padding: 3px 5px; border: 0; border-radius: 5px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .calendar-event.plan, .calendar-count.plan { background: var(--tint); color: var(--on-tint); }
+    .calendar-event.due, .calendar-count.due { background: #382c16; color: #f2d899; }
+    .calendar-event:hover { filter: brightness(1.2); }
+    .calendar-count { display: inline-block; min-width: 14px; text-align: center; padding-inline: 2px; border-radius: 3px; }
+    .calendar-more { border: 0; background: transparent; color: var(--muted); padding: 2px 4px; }
+    .calendar-week .calendar-cell { min-height: 185px; }
+    .calendar-year {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); gap: 10px;
+    }
+    .calendar-year .card { margin: 0; padding: 8px; }
+    .calendar-year-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+    .calendar-year-grid .calendar-weekday { padding: 2px 0; }
+    .calendar-year-day { display: grid; justify-items: center; min-width: 0; border: 0; background: transparent; padding: 2px 0; }
+    .calendar-year-counts { display: flex; align-items: center; gap: 1px; min-height: 19px; }
+    @media (max-width: 585px) {
+      .task summary { grid-template-columns: minmax(0, 1fr) auto; }
+      .task .kind { display: none; }
+      .task .when { grid-column: 1 / -1; padding-left: 1em; }
+      #filters { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <aside>
+    <div class="brand">
+      <img class="mark" src="mbr-logo.png" alt="">
+      <div><strong>MBR</strong><small>Monthly Business Review</small></div>
+    </div>
+    <nav aria-label="Görünümler">
+      <button type="button" data-view="today" aria-current="page"><span class="nav-icon calendar" aria-hidden="true"></span>Bugün</button>
+      <button type="button" data-view="projects"><span class="nav-icon" aria-hidden="true">▣</span>Projeler</button>
+      <button type="button" data-view="upcoming"><span class="nav-icon calendar" aria-hidden="true"></span>Yaklaşan</button>
+      <button type="button" data-view="calendar"><span class="nav-icon calendar" aria-hidden="true"></span>Takvim</button>
+      <button type="button" data-view="all"><span class="nav-icon" aria-hidden="true">☷</span>Tüm görevler</button>
+    </nav>
+  </aside>
+  <main>
+    <button type="button" class="project-link" id="back-projects" hidden>← Projeler</button>
+    <header class="heading">
+      <div><h1 id="view-title">Bugün</h1><p class="sub" id="subtitle" hidden></p></div>
+      <div id="header-actions">
+        <button type="button" class="quiet" id="edit-project" hidden>Projeyi düzenle</button>
+        <button type="button" class="primary" id="add">＋ Yeni görev</button>
+      </div>
+    </header>
+    <p id="notice" role="status" hidden></p>
+    <section class="card" id="progress-card" aria-labelledby="progress-title">
+      <div class="progress-head"><h2 id="progress-title">Günlük ilerleme</h2><span id="percent"></span></div>
+      <p class="sub" id="progress-text" aria-live="polite"></p>
+      <progress id="progress" max="100" value="0" aria-labelledby="progress-title"></progress>
+    </section>
+    <div id="filters" hidden>
+      <input type="search" id="search" placeholder="Görev veya not ara" aria-label="Görev veya not ara">
+      <select id="project-filter" aria-label="Proje filtresi"></select>
+      <select id="kind-filter" aria-label="Görev türü filtresi"></select>
+      <select id="status-filter" aria-label="Durum filtresi"></select>
+    </div>
+    <div id="content"></div>
+  </main>
+</div>
+<dialog id="task-editor" aria-labelledby="task-editor-title">
+  <form id="task-form">
+    <div class="form-head">
+      <h2 id="task-editor-title">Yeni görev</h2>
+      <button type="button" class="quiet" data-close aria-label="Kapat">✕</button>
+    </div>
+    <label>Görev adı <input name="title" maxlength="150" required autofocus></label>
+    <div class="fields">
+      <label>Proje <select name="projectId"></select></label>
+      <label>Tür <select name="kind"></select></label>
+    </div>
+    <div class="fields">
+      <label>Planlanan gün <input name="date" type="date" required></label>
+      <label>Teslim tarihi <input name="due" type="date"></label>
+    </div>
+    <div class="fields">
+      <label>Saat <input name="time" type="time"></label>
+      <label>Durum <select name="status"></select></label>
+    </div>
+    <label>Dosya yolu veya bağlantı <input name="file" maxlength="1000" placeholder="İsteğe bağlı"></label>
+    <label>Not <textarea name="note" rows="3" maxlength="1500" placeholder="İsteğe bağlı"></textarea></label>
+    <p class="editor-notice" role="alert" hidden></p>
+    <div class="actions">
+      <button type="button" class="quiet delete" data-delete hidden>Sil</button>
+      <div class="action-end">
+        <button type="button" class="quiet" data-close>Vazgeç</button>
+        <button class="primary" data-save>Kaydet</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+<dialog id="project-editor" aria-labelledby="project-editor-title">
+  <form id="project-form">
+    <div class="form-head">
+      <h2 id="project-editor-title">Yeni proje</h2>
+      <button type="button" class="quiet" data-close aria-label="Kapat">✕</button>
+    </div>
+    <label>Proje adı <input name="name" maxlength="150" required autofocus></label>
+    <div class="fields">
+      <label>Proje kodu <input name="code" maxlength="50" placeholder="İsteğe bağlı"></label>
+      <label>Durum <select name="status"></select></label>
+    </div>
+    <label>Müşteri <input name="client" maxlength="100" placeholder="İsteğe bağlı"></label>
+    <div class="fields">
+      <label>Başlangıç <input name="start" type="date"></label>
+      <label>Kapanış hedefi <input name="end" type="date"></label>
+    </div>
+    <label>Proje notu <textarea name="note" rows="3" maxlength="1500" placeholder="İsteğe bağlı"></textarea></label>
+    <p class="editor-notice" role="alert" hidden></p>
+    <div class="actions">
+      <button type="button" class="quiet delete" data-delete hidden>Projeyi sil</button>
+      <div class="action-end">
+        <button type="button" class="quiet" data-close>Vazgeç</button>
+        <button class="primary" data-save>Kaydet</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+<script>
+'use strict';
+
+const KEY = 'mbr.workspace.v2';
+const LEGACY_KEY = 'mbr.tasks.v1';
+const TASK_STATUS = { todo: 'Yapılacak', active: 'Devam ediyor', waiting: 'Bekliyor', done: 'Tamamlandı' };
+const PROJECT_STATUS = { active: 'Aktif', waiting: 'Bekliyor', done: 'Kapandı' };
+const KINDS = ['Genel', 'Kickoff', 'Test', 'Rapor', 'Sunum', 'Retest'];
+const VIEW_LABELS = { today: 'Bugün', projects: 'Projeler', upcoming: 'Yaklaşan', calendar: 'Takvim', all: 'Tüm görevler' };
+const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' });
+const shortFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' });
+const get = (id) => document.getElementById(id);
+const content = get('content');
+const taskForm = get('task-form');
+const projectForm = get('project-form');
+const nav = [...document.querySelectorAll('[data-view]')];
+const expanded = new Set();
+let workspace = { projects: [], tasks: [] };
+let view = 'today';
+let selectedProject = '';
+let shownDay = '';
+let editingTask = '';
+let editingProject = '';
+const CALENDAR_MODES = { month: 'Aylık', week: 'Haftalık', year: 'Yıllık', day: 'Günlük' };
+const CALENDAR_TYPES = { plan: 'Planlanan görevler', due: 'Rapor ve sunum teslimleri' };
+const WEEKDAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+const monthFormat = new Intl.DateTimeFormat('tr-TR', { year: 'numeric', month: 'long' });
+const monthNameFormat = new Intl.DateTimeFormat('tr-TR', { month: 'long' });
+const dayYearFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
+const weekEndFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
+let calendarMode = 'month';
+let calendarDate = dateKey();
+const calendarVisible = { plan: true, due: true };
+
+function dateKey(date = new Date()) {
+  const pad = (value) => String(value).padStart(2, '0');
+  return [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-');
+}
+function displayDate(key, formatter = shortFormat) {
+  return key ? formatter.format(new Date(key + 'T12:00:00')) : '—';
+}
+function keyDate(key) {
+  return new Date(key + 'T12:00:00');
+}
+function moveDays(key, count) {
+  const date = keyDate(key);
+  date.setDate(date.getDate() + count);
+  return dateKey(date);
+}
+function weekStart(key) {
+  return moveDays(key, -((keyDate(key).getDay() + 6) % 7));
+}
+
+function readWorkspace() {
+  const current = localStorage.getItem(KEY);
+  if (current !== null) {
+    const data = JSON.parse(current);
+    if (!Array.isArray(data.projects) || !Array.isArray(data.tasks)) throw new Error('Invalid workspace');
+    return data;
+  }
+  const legacy = JSON.parse(localStorage.getItem(LEGACY_KEY) ?? '[]');
+  if (!Array.isArray(legacy)) throw new Error('Invalid task data');
+  const names = [...new Set(legacy.map((task) => task.project || '').filter(Boolean))];
+  const projects = names.map((name, index) => ({
+    id: 'legacy-project-' + index, name, code: '', client: '', start: '', end: '', status: 'active', note: ''
+  }));
+  const projectIds = new Map(projects.map((project) => [project.name, project.id]));
+  const tasks = legacy.map((task) => ({
+    id: task.id, title: task.title, date: task.date, time: task.time || '', note: task.note || '',
+    projectId: projectIds.get(task.project) || '', status: task.completedAt ? 'done' : 'todo',
+    completedAt: task.completedAt || null, due: '', kind: 'Genel', file: ''
+  }));
+  return { projects, tasks };
+}
+
+function notify(message) {
+  get('notice').textContent = message;
+  get('notice').hidden = !message;
+  const editorNotice = document.querySelector('dialog[open] .editor-notice');
+  if (editorNotice) {
+    editorNotice.textContent = message;
+    editorNotice.hidden = !message;
+  }
+}
+try {
+  workspace = readWorkspace();
+} catch {
+  notify('Kayıtlı veriler okunamadı.');
+}
+
+function save(change) {
+  try {
+    const next = change(readWorkspace());
+    localStorage.setItem(KEY, JSON.stringify(next));
+    workspace = next;
+    notify('');
+    return true;
+  } catch {
+    notify('Değişiklik kaydedilemedi. Yerel depolamayı kontrol et.');
+    return false;
+  }
+}
+
+function el(tag, className = '', text) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function button(label, action, className = 'quiet') {
+  const node = el('button', className, label);
+  node.type = 'button';
+  node.addEventListener('click', action);
+  return node;
+}
+function section(title) {
+  const node = el('section', 'card');
+  node.append(el('h2', 'group-title', title));
+  return node;
+}
+function marker(state, labels = TASK_STATUS) {
+  const style = state === 'waiting' ? 'waiting' : state === 'todo' ? 'neutral' : '';
+  return el('span', 'chip ' + style, labels[state]);
+}
+function fileReference(value) {
+  const line = el('p', 'deliverable-file');
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'https:' || url.protocol === 'http:') {
+      const link = el('a', '', value);
+      link.href = url.href;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      line.append(link);
+      return line;
+    }
+  } catch {
+    // A local path or filename is displayed as text.
+  }
+  line.textContent = value;
+  return line;
+}
+function metadata(entries) {
+  const list = el('dl', 'meta');
+  for (const [name, value] of entries) {
+    if (!value) continue;
+    const item = el('div');
+    item.append(el('dt', '', name), el('dd', '', value));
+    list.append(item);
+  }
+  return list;
+}
+function projectById(id) {
+  return workspace.projects.find((project) => project.id === id);
+}
+function setOptions(select, entries, selected = select.value) {
+  select.replaceChildren(...entries.map(([value, label]) => new Option(label, value)));
+  if (entries.some(([value]) => value === selected)) select.value = selected;
+}
+function taskState(task, status) {
+  return { ...task, status, completedAt: status === 'done' ? task.completedAt || new Date().toISOString() : null };
+}
+function showProject(id) {
+  selectedProject = id;
+  show('project');
+}
+
+function taskRow(task, schedule, showProjectName) {
+  const row = el('details', 'task' + (task.status === 'done' ? ' is-done' : ''));
+  row.open = expanded.has(task.id);
+  row.addEventListener('toggle', () => {
+    if (row.open) expanded.add(task.id);
+    else expanded.delete(task.id);
+  });
+  const project = projectById(task.projectId);
+  const label = el('span', 'task-name', task.title);
+  if (showProjectName && project) label.append(el('span', 'project-ref', project.name));
+  const summary = el('summary');
+  const scheduleText = schedule === 'due' ? displayDate(task.due) : [displayDate(task.date), task.time].filter(Boolean).join(' · ');
+  summary.append(label, el('span', 'kind sub', task.kind), marker(task.status), el('span', 'when', scheduleText));
+
+  const panel = el('div', 'task-content');
+  panel.append(metadata([
+    ['Proje', project?.name || 'Projesiz'], ['Planlanan gün', displayDate(task.date)],
+    ['Teslim tarihi', displayDate(task.due)], ['Saat', task.time]
+  ]));
+  if (task.file) panel.append(fileReference(task.file));
+  if (task.note) panel.append(el('p', 'task-note', task.note));
+  const controls = el('div', 'task-controls');
+  const stateLabel = el('label', '', 'Durum');
+  const select = el('select');
+  select.dataset.taskState = task.id;
+  setOptions(select, Object.entries(TASK_STATUS), task.status);
+  select.addEventListener('change', () => {
+    const status = select.value;
+    if (save((data) => ({ ...data, tasks: data.tasks.map((item) => item.id === task.id ? taskState(item, status) : item) }))) {
+      expanded.add(task.id);
+      render();
+      [...content.querySelectorAll('[data-task-state]')].find((item) => item.dataset.taskState === task.id)?.focus();
+    } else {
+      select.value = task.status;
+    }
+  });
+  stateLabel.append(select);
+  controls.append(stateLabel, button('Düzenle', () => openTask(task)));
+  panel.append(controls);
+  row.append(summary, panel);
+  return row;
+}
+
+function taskList(title, tasks, empty, { schedule = 'plan', showProjectName = true } = {}) {
+  const card = section(title);
+  if (tasks.length) {
+    for (const task of tasks) card.append(taskRow(task, schedule, showProjectName));
+  } else {
+    card.append(el('p', 'empty', empty));
+  }
+  content.append(card);
+}
+
+function showProjects() {
+  if (!workspace.projects.length) {
+    const card = section('Projeler');
+    card.append(el('p', 'empty', 'Henüz proje eklenmedi.'));
+    content.append(card);
+    return;
+  }
+  const ordered = [...workspace.projects].sort((left, right) =>
+    (left.status === 'done') - (right.status === 'done') || left.name.localeCompare(right.name, 'tr'));
+  for (const project of ordered) {
+    const tasks = workspace.tasks.filter((task) => task.projectId === project.id && task.status !== 'done');
+    const earliestDue = tasks.map((task) => task.due).filter(Boolean).sort()[0];
+    const item = button('', () => showProject(project.id), 'card project-button');
+    const top = el('span', 'topline');
+    top.append(el('strong', '', project.name), marker(project.status, PROJECT_STATUS));
+    const info = [project.code, project.client, tasks.length + ' açık görev'];
+    if (earliestDue) info.push('İlk açık teslim ' + displayDate(earliestDue));
+    const caption = el('span', 'project-ref', info.filter(Boolean).join(' · '));
+    item.append(top, caption);
+    content.append(item);
+  }
+}
+
+function showProjectDetail(project, sorted) {
+  const tasks = sorted.filter((task) => task.projectId === project.id);
+  const card = section('Proje özeti');
+  const top = el('div', 'topline');
+  top.append(el('span', 'sub', tasks.filter((task) => task.status !== 'done').length + ' açık görev'), marker(project.status, PROJECT_STATUS));
+  card.append(top, metadata([
+    ['Proje kodu', project.code], ['Müşteri', project.client],
+    ['Başlangıç', project.start && displayDate(project.start)], ['Kapanış hedefi', project.end && displayDate(project.end)]
+  ]));
+  if (project.note) card.append(el('p', 'task-note sub', project.note));
+  content.append(card);
+
+  const deliveries = tasks.filter((task) => task.kind === 'Rapor' || task.kind === 'Sunum')
+    .sort((left, right) => (left.due || '9999').localeCompare(right.due || '9999'));
+  if (deliveries.length) {
+    const deliveryCard = section('Rapor ve sunum teslimleri');
+    const grid = el('div', 'deliveries');
+    for (const task of deliveries) {
+      const item = el('article', 'delivery');
+      item.append(button(task.title, () => openTask(task)), el('p', 'sub', task.kind + ' · Teslim ' + displayDate(task.due)), marker(task.status));
+      if (task.file) item.append(fileReference(task.file));
+      grid.append(item);
+    }
+    deliveryCard.append(grid);
+    content.append(deliveryCard);
+  }
+  taskList('Proje görevleri', tasks, 'Bu projeye henüz görev eklenmedi.', { showProjectName: false });
+}
+
+function visibleTasks(sorted) {
+  const query = get('search').value.trim().toLocaleLowerCase('tr');
+  const project = get('project-filter').value;
+  const kind = get('kind-filter').value;
+  const status = get('status-filter').value;
+  return sorted.filter((task) =>
+    (!project || task.projectId === project) &&
+    (!kind || task.kind === kind) &&
+    (!status || task.status === status) &&
+    [task.title, task.note, task.file, projectById(task.projectId)?.name || ''].some((value) => value.toLocaleLowerCase('tr').includes(query)));
+}
+function updateProjectFilter() {
+  const projects = [...workspace.projects].sort((left, right) => left.name.localeCompare(right.name, 'tr'));
+  setOptions(get('project-filter'), [['', 'Tüm projeler'], ...projects.map((project) => [project.id, project.name])]);
+}
+
+function calendarEvents(tasks) {
+  const byDay = new Map();
+  function add(day, type, task) {
+    if (!byDay.has(day)) byDay.set(day, { plan: [], due: [] });
+    byDay.get(day)[type].push(task);
+  }
+  for (const task of tasks) {
+    if (calendarVisible.plan && task.date) add(task.date, 'plan', task);
+    if (calendarVisible.due && task.due && (task.kind === 'Rapor' || task.kind === 'Sunum')) {
+      add(task.due, 'due', task);
+    }
+  }
+  return byDay;
+}
+
+function jumpCalendar(mode, key, focusId = 'calendar-period') {
+  calendarMode = mode;
+  calendarDate = key;
+  renderContent();
+  get(focusId)?.focus();
+}
+
+function shiftCalendar(count, focusId) {
+  let destination;
+  if (calendarMode === 'day' || calendarMode === 'week') {
+    destination = moveDays(calendarDate, count * (calendarMode === 'week' ? 7 : 1));
+  } else {
+    const date = keyDate(calendarDate);
+    const day = date.getDate();
+    date.setDate(1);
+    date.setMonth(date.getMonth() + count * (calendarMode === 'year' ? 12 : 1));
+    const last = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+    date.setDate(Math.min(day, last));
+    destination = dateKey(date);
+  }
+  jumpCalendar(calendarMode, destination, focusId);
+}
+
+function calendarPeriod() {
+  const date = keyDate(calendarDate);
+  if (calendarMode === 'year') return String(date.getFullYear());
+  if (calendarMode === 'month') return monthFormat.format(date);
+  if (calendarMode === 'day') return dayYearFormat.format(date);
+  const first = weekStart(calendarDate);
+  const last = moveDays(first, 6);
+  return displayDate(first) + ' – ' + displayDate(last, weekEndFormat);
+}
+
+function calendarControls() {
+  const bar = el('div', 'calendar-bar');
+  const paging = el('div', 'calendar-controls');
+  const previous = button('‹', () => shiftCalendar(-1, 'calendar-prev'));
+  previous.id = 'calendar-prev';
+  previous.setAttribute('aria-label', 'Önceki dönem');
+  const next = button('›', () => shiftCalendar(1, 'calendar-next'));
+  next.id = 'calendar-next';
+  next.setAttribute('aria-label', 'Sonraki dönem');
+  const period = el('h2', 'calendar-period', calendarPeriod());
+  period.id = 'calendar-period';
+  period.tabIndex = -1;
+  const today = button('Bugüne dön', () => jumpCalendar(calendarMode, dateKey(), 'calendar-today'));
+  today.id = 'calendar-today';
+  paging.append(previous, period, next, today);
+
+  const modes = el('div', 'calendar-controls');
+  modes.setAttribute('role', 'group');
+  modes.setAttribute('aria-label', 'Takvim görünümü');
+  for (const [mode, label] of Object.entries(CALENDAR_MODES)) {
+    const id = 'calendar-mode-' + mode;
+    const control = button(label, () => jumpCalendar(mode, calendarDate, id), 'quiet calendar-mode');
+    control.id = id;
+    control.setAttribute('aria-pressed', String(mode === calendarMode));
+    modes.append(control);
+  }
+  bar.append(paging, modes);
+
+  const legend = el('div', 'calendar-legend');
+  for (const [type, label] of Object.entries(CALENDAR_TYPES)) {
+    const item = el('label');
+    const check = el('input');
+    check.type = 'checkbox';
+    check.id = 'calendar-filter-' + type;
+    check.checked = calendarVisible[type];
+    check.addEventListener('change', () => {
+      calendarVisible[type] = check.checked;
+      renderContent();
+      get(check.id)?.focus();
+    });
+    const mark = el('span', 'calendar-count ' + type, type === 'plan' ? 'P' : 'T');
+    mark.setAttribute('aria-hidden', 'true');
+    item.append(check, mark, el('span', '', label));
+    legend.append(item);
+  }
+  content.append(bar, legend);
+}
+
+function calendarEvent(task, type) {
+  const project = projectById(task.projectId);
+  const prefix = type === 'due' ? 'Teslim · ' : task.time ? task.time + ' · ' : '';
+  const item = button(prefix + task.title, () => openTask(task), 'calendar-event ' + type);
+  item.title = [type === 'due' ? task.kind + ' teslimi' : 'Planlanan görev', task.title, project?.name].filter(Boolean).join(' · ');
+  item.setAttribute('aria-label', item.title);
+  return item;
+}
+
+function calendarDayCell(key, outside, events, limit) {
+  const day = keyDate(key).getDate();
+  const current = key === dateKey();
+  const cell = el('div', 'calendar-cell' + (outside ? ' outside' : '') + (current ? ' current' : ''));
+  const control = button(String(day), () => jumpCalendar('day', key), 'calendar-day-label');
+  control.setAttribute('aria-label', displayDate(key, dayYearFormat) + ' günlük görünüm');
+  if (current) control.setAttribute('aria-current', 'date');
+  cell.append(control);
+  for (const [type, items] of Object.entries(events || {})) {
+    for (const task of items.slice(0, limit)) cell.append(calendarEvent(task, type));
+    const more = items.length - limit;
+    if (more > 0) {
+      const label = '+' + more + (type === 'plan' ? ' planlanan' : ' teslim');
+      cell.append(button(label, () => jumpCalendar('day', key), 'calendar-more'));
+    }
+  }
+  return cell;
+}
+
+function calendarGrid(events) {
+  const weekly = calendarMode === 'week';
+  const date = keyDate(calendarDate);
+  const monthStart = dateKey(new Date(date.getFullYear(), date.getMonth(), 1));
+  const first = weekStart(weekly ? calendarDate : monthStart);
+  const daysInMonth = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  const leadingDays = (keyDate(monthStart).getDay() + 6) % 7;
+  const days = weekly ? 7 : Math.ceil((leadingDays + daysInMonth) / 7) * 7;
+  const wrapper = el('div', 'calendar-grid-wrap');
+  const grid = el('div', 'calendar-grid' + (weekly ? ' calendar-week' : ''));
+  for (const weekday of WEEKDAYS) grid.append(el('div', 'calendar-weekday', weekday));
+  for (let index = 0; index < days; index += 1) {
+    const key = moveDays(first, index);
+    grid.append(calendarDayCell(key, !weekly && key.slice(0, 7) !== monthStart.slice(0, 7), events.get(key), weekly ? Infinity : 2));
+  }
+  wrapper.append(grid);
+  content.append(wrapper);
+}
+
+function calendarYear(events) {
+  const year = keyDate(calendarDate).getFullYear();
+  const yearGrid = el('div', 'calendar-year');
+  const today = dateKey();
+  for (let month = 0; month < 12; month += 1) {
+    const start = new Date(year, month, 1);
+    const monthCard = el('section', 'card');
+    const title = el('h3');
+    title.append(button(monthNameFormat.format(start), () => jumpCalendar('month', dateKey(start)), 'project-link'));
+    const grid = el('div', 'calendar-year-grid');
+    for (const weekday of WEEKDAYS) grid.append(el('div', 'calendar-weekday', weekday));
+    const blanks = (start.getDay() + 6) % 7;
+    for (let index = 0; index < blanks; index += 1) grid.append(el('span'));
+    const last = new Date(year, month + 1, 0).getDate();
+    for (let day = 1; day <= last; day += 1) {
+      const key = dateKey(new Date(year, month, day));
+      const dayEvents = events.get(key);
+      const countPlan = dayEvents?.plan.length || 0;
+      const countDue = dayEvents?.due.length || 0;
+      const item = button(String(day), () => jumpCalendar('day', key), 'calendar-year-day' + (key === today ? ' current' : ''));
+      item.title = displayDate(key, dayYearFormat) + ' · ' + countPlan + ' planlanan · ' + countDue + ' teslim';
+      item.setAttribute('aria-label', item.title);
+      if (key === today) item.setAttribute('aria-current', 'date');
+      const counts = el('span', 'calendar-year-counts');
+      counts.setAttribute('aria-hidden', 'true');
+      if (countPlan) counts.append(el('span', 'calendar-count plan', String(countPlan)));
+      if (countDue) counts.append(el('span', 'calendar-count due', String(countDue)));
+      item.append(counts);
+      grid.append(item);
+    }
+    monthCard.append(title, grid);
+    yearGrid.append(monthCard);
+  }
+  content.append(yearGrid);
+}
+
+function showCalendar(tasks) {
+  calendarControls();
+  const events = calendarEvents(tasks);
+  if (calendarMode === 'day') {
+    const day = events.get(calendarDate);
+    if (calendarVisible.plan) taskList(CALENDAR_TYPES.plan, day?.plan || [], 'Bugüne planlanmış görev yok.');
+    if (calendarVisible.due) taskList(CALENDAR_TYPES.due, day?.due || [], 'Bu gün için rapor veya sunum teslimi yok.', { schedule: 'due' });
+  } else if (calendarMode === 'year') {
+    calendarYear(events);
+  } else {
+    calendarGrid(events);
+  }
+}
+
+function renderContent() {
+  content.replaceChildren();
+  const today = dateKey();
+  const sorted = [...workspace.tasks].sort((left, right) =>
+    left.date.localeCompare(right.date) || (left.time || '24:00').localeCompare(right.time || '24:00') ||
+    left.title.localeCompare(right.title, 'tr'));
+  const open = sorted.filter((task) => task.status !== 'done');
+  if (view === 'today') {
+    const todays = sorted.filter((task) => task.date === today);
+    const completed = todays.filter((task) => task.status === 'done').length;
+    const percent = todays.length ? Math.round(completed * 100 / todays.length) : 0;
+    get('percent').textContent = '%' + percent;
+    get('progress').value = percent;
+    get('progress-text').textContent = completed + ' / ' + todays.length + ' tamamlandı';
+    taskList('Bugünün işleri', todays, 'Bugüne planlanmış görev yok.');
+    const overdue = open.filter((task) => task.due && task.due < today);
+    if (overdue.length) taskList('Geciken teslimler', overdue, '', { schedule: 'due' });
+    const overduePlans = open.filter((task) => task.date < today && (!task.due || task.due >= today));
+    if (overduePlans.length) taskList('Geçmiş planlanan işler', overduePlans, '');
+  } else if (view === 'projects') {
+    showProjects();
+  } else if (view === 'project') {
+    showProjectDetail(projectById(selectedProject), sorted);
+  } else if (view === 'upcoming') {
+    const withDue = open.filter((task) => task.due).sort((left, right) => left.due.localeCompare(right.due));
+    const overdue = withDue.filter((task) => task.due < today);
+    if (overdue.length) taskList('Geciken teslimler', overdue, '', { schedule: 'due' });
+    taskList('Yaklaşan teslimler', withDue.filter((task) => task.due >= today), 'Yaklaşan teslim yok.', { schedule: 'due' });
+    taskList('İleri tarihe planlanan işler', open.filter((task) => task.date > today), 'İleri tarihe planlanmış görev yok.');
+  } else if (view === 'calendar') {
+    showCalendar(sorted);
+  } else {
+    taskList('Görev listesi', visibleTasks(sorted), 'Görev bulunamadı.');
+  }
+}
+
+function render() {
+  const project = projectById(selectedProject);
+  if (view === 'project' && !project) view = 'projects';
+  const detail = view === 'project';
+  const today = dateKey();
+  shownDay = today;
+  for (const item of nav) {
+    if (item.dataset.view === (detail ? 'projects' : view)) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  }
+  get('view-title').textContent = detail ? project.name : VIEW_LABELS[view];
+  const subtitle = detail ? [project.code, project.client].filter(Boolean).join(' · ') : view === 'today' ? displayDate(today, dateFormat) : '';
+  get('subtitle').textContent = subtitle;
+  get('subtitle').hidden = !subtitle;
+  get('back-projects').hidden = !detail;
+  get('edit-project').hidden = !detail;
+  get('add').textContent = view === 'projects' ? '＋ Yeni proje' : '＋ Yeni görev';
+  get('progress-card').hidden = view !== 'today';
+  get('filters').hidden = view !== 'all';
+  updateProjectFilter();
+  renderContent();
+}
+function show(nextView) {
+  expanded.clear();
+  view = nextView;
+  render();
+}
+
+function configureEditor(form, type, item) {
+  form.reset();
+  const field = form.elements[type === 'task' ? 'title' : 'name'];
+  field.setCustomValidity('');
+  form.querySelector('.editor-notice').hidden = true;
+  form.querySelector('[data-delete]').hidden = !item;
+  form.querySelector('[data-save]').textContent = item ? 'Kaydet' : type === 'task' ? 'Görevi ekle' : 'Projeyi ekle';
+  get(type + '-editor-title').textContent = item ? (type === 'task' ? 'Görevi düzenle' : 'Projeyi düzenle') :
+    (type === 'task' ? 'Yeni görev' : 'Yeni proje');
+}
+function openTask(task) {
+  editingTask = task?.id || '';
+  configureEditor(taskForm, 'task', task);
+  const controls = taskForm.elements;
+  setOptions(controls.projectId, [['', 'Projesiz'], ...workspace.projects.map((project) => [project.id, project.name])],
+    task?.projectId ?? (view === 'project' ? selectedProject : ''));
+  setOptions(controls.kind, KINDS.map((kind) => [kind, kind]), task?.kind || 'Genel');
+  setOptions(controls.status, Object.entries(TASK_STATUS), task?.status || 'todo');
+  controls.date.value = task?.date || (view === 'calendar' ? calendarDate : dateKey());
+  for (const name of ['title', 'due', 'time', 'file', 'note']) controls[name].value = task?.[name] || '';
+  get('task-editor').showModal();
+}
+function openProject(project) {
+  editingProject = project?.id || '';
+  configureEditor(projectForm, 'project', project);
+  const controls = projectForm.elements;
+  setOptions(controls.status, Object.entries(PROJECT_STATUS), project?.status || 'active');
+  for (const name of ['name', 'code', 'client', 'start', 'end', 'note']) controls[name].value = project?.[name] || '';
+  get('project-editor').showModal();
+}
+
+function formValues(form, names) {
+  return Object.fromEntries(names.map((name) => [name, form.elements[name].value.trim()]));
+}
+function requireText(field, value, message) {
+  field.setCustomValidity(value ? '' : message);
+  if (!value) field.reportValidity();
+  return Boolean(value);
+}
+
+taskForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const values = formValues(taskForm, ['title', 'date', 'due', 'time', 'kind', 'projectId', 'status', 'file', 'note']);
+  if (!requireText(taskForm.elements.title, values.title, 'Görev adını yaz.')) return;
+  const saved = save((data) => {
+    const previous = data.tasks.find((task) => task.id === editingTask);
+    if (editingTask && !previous) throw new Error('Task no longer exists');
+    if (values.projectId && !data.projects.some((project) => project.id === values.projectId)) throw new Error('Project no longer exists');
+    const item = taskState({ id: previous?.id || globalThis.crypto.randomUUID(), completedAt: previous?.completedAt, ...values }, values.status);
+    return { ...data, tasks: previous ? data.tasks.map((task) => task.id === item.id ? item : task) : [...data.tasks, item] };
+  });
+  if (saved) {
+    get('task-editor').close();
+    render();
+    get('add').focus();
+  }
+});
+projectForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const values = formValues(projectForm, ['name', 'code', 'client', 'start', 'end', 'status', 'note']);
+  if (!requireText(projectForm.elements.name, values.name, 'Proje adını yaz.')) return;
+  const invalidRange = values.start && values.end && values.end < values.start;
+  projectForm.elements.end.setCustomValidity(invalidRange ? 'Kapanış hedefi başlangıçtan önce olamaz.' : '');
+  if (invalidRange) {
+    projectForm.elements.end.reportValidity();
+    return;
+  }
+  const id = editingProject || globalThis.crypto.randomUUID();
+  const saved = save((data) => {
+    if (editingProject && !data.projects.some((project) => project.id === id)) throw new Error('Project no longer exists');
+    const item = { id, ...values };
+    return { ...data, projects: editingProject ? data.projects.map((project) => project.id === id ? item : project) : [...data.projects, item] };
+  });
+  if (saved) {
+    get('project-editor').close();
+    showProject(id);
+    get('add').focus();
+  }
+});
+taskForm.querySelector('[data-delete]').addEventListener('click', () => {
+  if (!window.confirm('Bu görevi silmek istiyor musun?')) return;
+  if (save((data) => ({ ...data, tasks: data.tasks.filter((task) => task.id !== editingTask) }))) {
+    expanded.delete(editingTask);
+    get('task-editor').close();
+    render();
+  }
+});
+projectForm.querySelector('[data-delete]').addEventListener('click', () => {
+  if (!window.confirm('Projeyi silmek istiyor musun? Görevler projesiz olarak saklanacak.')) return;
+  if (save((data) => ({
+    projects: data.projects.filter((project) => project.id !== editingProject),
+    tasks: data.tasks.map((task) => task.projectId === editingProject ? { ...task, projectId: '' } : task)
+  }))) {
+    get('project-editor').close();
+    show('projects');
+  }
+});
+taskForm.elements.title.addEventListener('input', () => taskForm.elements.title.setCustomValidity(''));
+projectForm.elements.name.addEventListener('input', () => projectForm.elements.name.setCustomValidity(''));
+for (const name of ['start', 'end']) {
+  projectForm.elements[name].addEventListener('input', () => projectForm.elements.end.setCustomValidity(''));
+}
+for (const control of document.querySelectorAll('[data-close]')) {
+  control.addEventListener('click', () => control.closest('dialog').close());
+}
+for (const item of nav) item.addEventListener('click', () => show(item.dataset.view));
+get('add').addEventListener('click', () => view === 'projects' ? openProject() : openTask());
+get('back-projects').addEventListener('click', () => show('projects'));
+get('edit-project').addEventListener('click', () => openProject(projectById(selectedProject)));
+setOptions(get('kind-filter'), [['', 'Tüm türler'], ...KINDS.map((kind) => [kind, kind])]);
+setOptions(get('status-filter'), [['', 'Tüm durumlar'], ...Object.entries(TASK_STATUS)]);
+get('search').addEventListener('input', renderContent);
+for (const name of ['project', 'kind', 'status']) get(name + '-filter').addEventListener('change', renderContent);
+window.addEventListener('storage', (event) => {
+  if (event.key !== null && event.key !== KEY && event.key !== LEGACY_KEY) return;
+  try {
+    workspace = readWorkspace();
+    render();
+  } catch {
+    notify('Güncellenen veriler okunamadı.');
+  }
+});
+function refreshDay() {
+  if (shownDay !== dateKey()) render();
+}
+window.addEventListener('focus', refreshDay);
+window.setInterval(refreshDay, 30000);
+render();
+</script>
+</body>
+</html>
