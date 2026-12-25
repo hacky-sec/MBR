@@ -7,6 +7,7 @@ MBR, pentest projelerini ve bunlara bağlı işleri takip etmek için Türkçe b
 - **Bugün** ekranında bugüne planlanan görevlerin ilerlemesini gör.
 - **Yaklaşan** ekranında planlanan işleri ve geciken teslimleri takip et.
 - **Takvim** ekranında planlanan görevleri ve rapor/sunum teslimlerini aylık, haftalık, yıllık ve günlük görünümlerde ayrı izle.
+- **Haftalık rutinler** üzerinden çarşamba yüz yüze toplantısını ve cuma iş özetini aç. Cuma kaydında o haftanın işlerinden düzenlenebilir bir rapor taslağı oluşturup kopyala.
 - Proje detayında rapor ve sunum teslimlerini gör. Dosya yolunu veya web bağlantısını görevde sakla.
 - **Tüm görevler** ekranında projeye, görev türüne ve duruma göre filtrele.
 

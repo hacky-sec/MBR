@@ -172,6 +172,10 @@
     .calendar-year-grid .calendar-weekday { padding: 2px 0; }
     .calendar-year-day { display: grid; justify-items: center; min-width: 0; border: 0; background: transparent; padding: 2px 0; }
     .calendar-year-counts { display: flex; align-items: center; gap: 1px; min-height: 19px; }
+    .routine-check { display: flex; align-items: center; gap: 7px; }
+    .routine-check input { accent-color: var(--accent); }
+    #report-editor { width: min(650px, calc(100% - 28px)); }
+    #report-feedback { color: var(--accent); }
     @media (max-width: 585px) {
       .task summary { grid-template-columns: minmax(0, 1fr) auto; }
       .task .kind { display: none; }
@@ -200,6 +204,7 @@
     <header class="heading">
       <div><h1 id="view-title">Bugün</h1><p class="sub" id="subtitle" hidden></p></div>
       <div id="header-actions">
+        <button type="button" class="quiet" id="open-routines">Haftalık rutinler</button>
         <button type="button" class="quiet" id="edit-project" hidden>Projeyi düzenle</button>
         <button type="button" class="primary" id="add">＋ Yeni görev</button>
       </div>
@@ -277,6 +282,36 @@
     </div>
   </form>
 </dialog>
+<dialog id="routine-editor" aria-labelledby="routine-heading">
+  <form id="routine-form">
+    <div class="form-head">
+      <h2 id="routine-heading">Haftalık rutinler</h2>
+      <button type="button" class="quiet" data-close aria-label="Kapat">✕</button>
+    </div>
+    <label class="routine-check"><input type="checkbox" name="meeting"> Çarşamba · Yüz yüze haftalık toplantı</label>
+    <label class="routine-check"><input type="checkbox" name="report"> Cuma · Haftalık iş Özeti</label>
+    <p class="editor-notice" role="alert" hidden></p>
+    <div class="actions"><div class="action-end">
+      <button type="button" class="quiet" data-close>Vazgeç</button>
+      <button class="primary">Kaydet</button>
+    </div></div>
+  </form>
+</dialog>
+<dialog id="report-editor" aria-labelledby="weekly-report-heading">
+  <form id="report-form">
+    <div class="form-head">
+      <h2 id="weekly-report-heading">Haftalık iş Özeti</h2>
+      <button type="button" class="quiet" data-close aria-label="Kapat">✕</button>
+    </div>
+    <label>Taslak <textarea name="draft" rows="13" required></textarea></label>
+    <p class="editor-notice" role="alert" hidden></p>
+    <p id="report-feedback" role="status" hidden></p>
+    <div class="actions"><div class="action-end">
+      <button type="button" class="quiet" id="copy-report">Metni kopyala</button>
+      <button class="primary">Taslağı kaydet</button>
+    </div></div>
+  </form>
+</dialog>
 <script>
 'use strict';
 
@@ -292,13 +327,15 @@ const get = (id) => document.getElementById(id);
 const content = get('content');
 const taskForm = get('task-form');
 const projectForm = get('project-form');
+const routineForm = get('routine-form');
+const reportForm = get('report-form');
 const nav = [...document.querySelectorAll('[data-view]')];
 const expanded = new Set();
-let workspace = { projects: [], tasks: [] };
+let workspace = { projects: [], tasks: [], routines: {}, skippedRoutines: [] };
 let view = 'today';
 let selectedProject = '';
 let shownDay = '';
-let editingTask = '';
+let editingTask = null;
 let editingProject = '';
 const CALENDAR_MODES = { month: 'Aylık', week: 'Haftalık', year: 'Yıllık', day: 'Günlük' };
 const CALENDAR_TYPES = { plan: 'Planlanan görevler', due: 'Rapor ve sunum teslimleri' };
@@ -310,6 +347,11 @@ const weekEndFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 
 let calendarMode = 'month';
 let calendarDate = dateKey();
 const calendarVisible = { plan: true, due: true };
+const ROUTINES = {
+  meeting: { day: 2, title: 'Yüz yüze haftalık toplantı', kind: 'Genel', note: 'Yüz yüze. Görüşülen konuları ve aksiyonları toplantıdan sonra not edebilirsin.' },
+  report: { day: 4, title: 'Haftalık iş Özeti', kind: 'Rapor', note: '' }
+};
+let reportTask = null;
 
 function dateKey(date = new Date()) {
   const pad = (value) => String(value).padStart(2, '0');
@@ -335,7 +377,7 @@ function readWorkspace() {
   if (current !== null) {
     const data = JSON.parse(current);
     if (!Array.isArray(data.projects) || !Array.isArray(data.tasks)) throw new Error('Invalid workspace');
-    return data;
+    return { routines: {}, skippedRoutines: [], ...data };
   }
   const legacy = JSON.parse(localStorage.getItem(LEGACY_KEY) ?? '[]');
   if (!Array.isArray(legacy)) throw new Error('Invalid task data');
@@ -349,7 +391,7 @@ function readWorkspace() {
     projectId: projectIds.get(task.project) || '', status: task.completedAt ? 'done' : 'todo',
     completedAt: task.completedAt || null, due: '', kind: 'Genel', file: ''
   }));
-  return { projects, tasks };
+  return { projects, tasks, routines: {}, skippedRoutines: [] };
 }
 
 function notify(message) {
@@ -378,6 +420,47 @@ function save(change) {
     notify('Değişiklik kaydedilemedi. Yerel depolamayı kontrol et.');
     return false;
   }
+}
+
+function routineTasks(data, first, last) {
+  const reserved = new Set([...data.tasks.map((task) => task.id), ...data.skippedRoutines]);
+  const result = [];
+  for (const [key, routine] of Object.entries(ROUTINES)) {
+    const enabledSince = data.routines[key];
+    if (!enabledSince) continue;
+    const start = first < enabledSince ? enabledSince : first;
+    for (let date = moveDays(weekStart(start), routine.day); date <= last; date = moveDays(date, 7)) {
+      const id = 'routine-' + key + '-' + date;
+      if (date < start || reserved.has(id)) continue;
+      result.push({
+        id, routine: key, occurrence: date, title: routine.title, kind: routine.kind, note: routine.note,
+        date, due: key === 'report' ? date : '', time: '', status: 'todo', projectId: '', file: '', completedAt: null
+      });
+    }
+  }
+  return result;
+}
+
+function routineRange(today) {
+  if (view !== 'calendar') return [weekStart(today), moveDays(today, 14)];
+  const date = keyDate(calendarDate);
+  if (calendarMode === 'year') {
+    return [dateKey(new Date(date.getFullYear(), 0, 1)), dateKey(new Date(date.getFullYear(), 11, 31))];
+  }
+  if (calendarMode === 'day') return [calendarDate, calendarDate];
+  const monthFirst = dateKey(new Date(date.getFullYear(), date.getMonth(), 1));
+  const first = weekStart(calendarMode === 'week' ? calendarDate : monthFirst);
+  return [first, moveDays(first, calendarMode === 'week' ? 6 : 41)];
+}
+
+function currentTask(data, task) {
+  return data.tasks.find((item) => item.id === task.id) ||
+    (task.routine && routineTasks(data, task.occurrence, task.occurrence).find((item) => item.id === task.id));
+}
+
+function replaceTask(data, item) {
+  const existing = data.tasks.some((task) => task.id === item.id);
+  return { ...data, tasks: existing ? data.tasks.map((task) => task.id === item.id ? item : task) : [...data.tasks, item] };
 }
 
 function el(tag, className = '', text) {
@@ -472,7 +555,11 @@ function taskRow(task, schedule, showProjectName) {
   setOptions(select, Object.entries(TASK_STATUS), task.status);
   select.addEventListener('change', () => {
     const status = select.value;
-    if (save((data) => ({ ...data, tasks: data.tasks.map((item) => item.id === task.id ? taskState(item, status) : item) }))) {
+    if (save((data) => {
+      const previous = currentTask(data, task);
+      if (!previous) throw new Error('Task no longer exists');
+      return replaceTask(data, taskState(previous, status));
+    })) {
       expanded.add(task.id);
       render();
       [...content.querySelectorAll('[data-task-state]')].find((item) => item.dataset.taskState === task.id)?.focus();
@@ -482,6 +569,7 @@ function taskRow(task, schedule, showProjectName) {
   });
   stateLabel.append(select);
   controls.append(stateLabel, button('Düzenle', () => openTask(task)));
+  if (task.routine === 'report') controls.append(button('Haftalık özeti aç', () => openWeeklyReport(task)));
   panel.append(controls);
   row.append(summary, panel);
   return row;
@@ -664,7 +752,8 @@ function calendarControls() {
 function calendarEvent(task, type) {
   const project = projectById(task.projectId);
   const prefix = type === 'due' ? 'Teslim · ' : task.time ? task.time + ' · ' : '';
-  const item = button(prefix + task.title, () => openTask(task), 'calendar-event ' + type);
+  const action = task.routine === 'report' && type === 'due' ? () => openWeeklyReport(task) : () => openTask(task);
+  const item = button(prefix + task.title, action, 'calendar-event ' + type);
   item.title = [type === 'due' ? task.kind + ' teslimi' : 'Planlanan görev', task.title, project?.name].filter(Boolean).join(' · ');
   item.setAttribute('aria-label', item.title);
   return item;
@@ -761,7 +850,8 @@ function showCalendar(tasks) {
 function renderContent() {
   content.replaceChildren();
   const today = dateKey();
-  const sorted = [...workspace.tasks].sort((left, right) =>
+  const [from, to] = routineRange(today);
+  const sorted = [...workspace.tasks, ...routineTasks(workspace, from, to)].sort((left, right) =>
     left.date.localeCompare(right.date) || (left.time || '24:00').localeCompare(right.time || '24:00') ||
     left.title.localeCompare(right.title, 'tr'));
   const open = sorted.filter((task) => task.status !== 'done');
@@ -775,7 +865,8 @@ function renderContent() {
     taskList('Bugünün işleri', todays, 'Bugüne planlanmış görev yok.');
     const overdue = open.filter((task) => task.due && task.due < today);
     if (overdue.length) taskList('Geciken teslimler', overdue, '', { schedule: 'due' });
-    const overduePlans = open.filter((task) => task.date < today && (!task.due || task.due >= today));
+    const overduePlans = open.filter((task) => task.date < today && (!task.due || task.due >= today) &&
+      (!task.routine || task.date >= weekStart(today)));
     if (overduePlans.length) taskList('Geçmiş planlanan işler', overduePlans, '');
   } else if (view === 'projects') {
     showProjects();
@@ -810,6 +901,7 @@ function render() {
   get('subtitle').hidden = !subtitle;
   get('back-projects').hidden = !detail;
   get('edit-project').hidden = !detail;
+  get('open-routines').hidden = view !== 'today' && view !== 'calendar';
   get('add').textContent = view === 'projects' ? '＋ Yeni proje' : '＋ Yeni görev';
   get('progress-card').hidden = view !== 'today';
   get('filters').hidden = view !== 'all';
@@ -833,7 +925,7 @@ function configureEditor(form, type, item) {
     (type === 'task' ? 'Yeni görev' : 'Yeni proje');
 }
 function openTask(task) {
-  editingTask = task?.id || '';
+  editingTask = task || null;
   configureEditor(taskForm, 'task', task);
   const controls = taskForm.elements;
   setOptions(controls.projectId, [['', 'Projesiz'], ...workspace.projects.map((project) => [project.id, project.name])],
@@ -853,6 +945,101 @@ function openProject(project) {
   get('project-editor').showModal();
 }
 
+function openRoutineSettings() {
+  for (const key of Object.keys(ROUTINES)) {
+    routineForm.elements[key].checked = Boolean(workspace.routines[key]);
+  }
+  routineForm.querySelector('.editor-notice').hidden = true;
+  get('routine-editor').showModal();
+}
+
+routineForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const today = dateKey();
+  if (save((data) => {
+    const routines = {};
+    for (const key of Object.keys(ROUTINES)) {
+      if (routineForm.elements[key].checked) routines[key] = data.routines[key] || today;
+    }
+    return { ...data, routines };
+  })) {
+    get('routine-editor').close();
+    render();
+  }
+});
+
+function weeklyReportDraft(task) {
+  const monday = weekStart(task.occurrence);
+  const friday = moveDays(monday, 4);
+  const relevant = workspace.tasks.filter((item) => !item.routine);
+  const done = relevant.filter((item) => {
+    if (!item.completedAt) return false;
+    const completed = dateKey(new Date(item.completedAt));
+    return completed >= monday && completed <= friday;
+  });
+  const inProgress = relevant.filter((item) =>
+    (item.status === 'active' && item.date <= friday) ||
+    (item.status === 'todo' && item.date >= monday && item.date <= friday));
+  const waiting = relevant.filter((item) => item.status === 'waiting' && item.date <= friday);
+  function lines(items) {
+    return items.length ? items.map((item) => {
+      const project = projectById(item.projectId);
+      return '- ' + item.title.replace(/\s+/g, ' ') + (project ? ' (' + project.name.replace(/\s+/g, ' ') + ')' : '');
+    }).join('\n') : '- Kayıt yok.';
+  }
+  return [
+    'Konu: Haftalık iş Özeti · ' + displayDate(monday) + ' – ' + displayDate(friday),
+    'Merhaba,',
+    'Bu haftanın iş özeti aşağıda.',
+    'Tamamlanan işler\n' + lines(done),
+    'Devam eden ve açık işler\n' + lines(inProgress),
+    'Bekleyen işler ve engeller\n' + lines(waiting),
+    'Gelecek hafta\n- ',
+    'İyi çalışmalar.'
+  ].join('\n\n');
+}
+
+function openWeeklyReport(task) {
+  reportTask = task;
+  reportForm.elements.draft.value = task.draft || weeklyReportDraft(task);
+  reportForm.querySelector('.editor-notice').hidden = true;
+  get('report-feedback').hidden = true;
+  get('report-editor').showModal();
+}
+
+function reportFeedback(message) {
+  get('report-feedback').textContent = message;
+  get('report-feedback').hidden = false;
+}
+
+get('copy-report').addEventListener('click', async () => {
+  const draft = reportForm.elements.draft;
+  try {
+    await navigator.clipboard.writeText(draft.value);
+    reportFeedback('Taslak kopyalandı.');
+  } catch {
+    draft.select();
+    reportFeedback(document.execCommand('copy') ? 'Taslak kopyalandı.' : 'Metin seçildi. Ctrl+C ile kopyalayabilirsin.');
+  }
+});
+
+reportForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const draft = reportForm.elements.draft.value.trim();
+  if (!draft) {
+    reportFeedback('Taslak metnini yaz.');
+    return;
+  }
+  if (save((data) => {
+    const previous = currentTask(data, reportTask);
+    if (!previous) throw new Error('Weekly report no longer exists');
+    return replaceTask(data, { ...previous, draft });
+  })) {
+    get('report-editor').close();
+    render();
+  }
+});
+
 function formValues(form, names) {
   return Object.fromEntries(names.map((name) => [name, form.elements[name].value.trim()]));
 }
@@ -867,11 +1054,11 @@ taskForm.addEventListener('submit', (event) => {
   const values = formValues(taskForm, ['title', 'date', 'due', 'time', 'kind', 'projectId', 'status', 'file', 'note']);
   if (!requireText(taskForm.elements.title, values.title, 'Görev adını yaz.')) return;
   const saved = save((data) => {
-    const previous = data.tasks.find((task) => task.id === editingTask);
+    const previous = editingTask ? currentTask(data, editingTask) : null;
     if (editingTask && !previous) throw new Error('Task no longer exists');
     if (values.projectId && !data.projects.some((project) => project.id === values.projectId)) throw new Error('Project no longer exists');
-    const item = taskState({ id: previous?.id || globalThis.crypto.randomUUID(), completedAt: previous?.completedAt, ...values }, values.status);
-    return { ...data, tasks: previous ? data.tasks.map((task) => task.id === item.id ? item : task) : [...data.tasks, item] };
+    const item = taskState({ ...previous, id: previous?.id || globalThis.crypto.randomUUID(), ...values }, values.status);
+    return replaceTask(data, item);
   });
   if (saved) {
     get('task-editor').close();
@@ -903,8 +1090,12 @@ projectForm.addEventListener('submit', (event) => {
 });
 taskForm.querySelector('[data-delete]').addEventListener('click', () => {
   if (!window.confirm('Bu görevi silmek istiyor musun?')) return;
-  if (save((data) => ({ ...data, tasks: data.tasks.filter((task) => task.id !== editingTask) }))) {
-    expanded.delete(editingTask);
+  if (save((data) => ({
+    ...data,
+    tasks: data.tasks.filter((task) => task.id !== editingTask.id),
+    skippedRoutines: editingTask.routine ? [...new Set([...data.skippedRoutines, editingTask.id])] : data.skippedRoutines
+  }))) {
+    expanded.delete(editingTask.id);
     get('task-editor').close();
     render();
   }
@@ -912,6 +1103,7 @@ taskForm.querySelector('[data-delete]').addEventListener('click', () => {
 projectForm.querySelector('[data-delete]').addEventListener('click', () => {
   if (!window.confirm('Projeyi silmek istiyor musun? Görevler projesiz olarak saklanacak.')) return;
   if (save((data) => ({
+    ...data,
     projects: data.projects.filter((project) => project.id !== editingProject),
     tasks: data.tasks.map((task) => task.projectId === editingProject ? { ...task, projectId: '' } : task)
   }))) {
@@ -929,6 +1121,7 @@ for (const control of document.querySelectorAll('[data-close]')) {
 }
 for (const item of nav) item.addEventListener('click', () => show(item.dataset.view));
 get('add').addEventListener('click', () => view === 'projects' ? openProject() : openTask());
+get('open-routines').addEventListener('click', openRoutineSettings);
 get('back-projects').addEventListener('click', () => show('projects'));
 get('edit-project').addEventListener('click', () => openProject(projectById(selectedProject)));
 setOptions(get('kind-filter'), [['', 'Tüm türler'], ...KINDS.map((kind) => [kind, kind])]);
