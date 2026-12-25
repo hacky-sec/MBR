@@ -13,7 +13,17 @@ MBR, pentest projelerini ve bunlara bağlı işleri takip etmek için Türkçe b
 
 ## Linux masaüstü uygulaması
 
-Ubuntu veya Debian’da bağımlılıkları kurup uygulamayı açabilirsin.
+[GitHub Releases](https://github.com/hacky-sec/MBR/releases/latest) sayfasından `mbr_1.0.0_all.deb` dosyasını indir. İndirdiğin klasörde şu komutu çalıştır:
+
+```sh
+sudo apt install ./mbr_1.0.0_all.deb
+```
+
+Ardından Ubuntu uygulama aramasından **MBR**’yi aç. Paketi kaldırmak için `sudo apt remove mbr` kullanabilirsin.
+
+### Kaynak koddan çalıştırma
+
+Ubuntu veya Debian’da bağımlılıkları kurup uygulamayı doğrudan açabilirsin.
 
 ```sh
 sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1
@@ -34,4 +44,6 @@ Tarayıcıda `index.html` dosyasını açabilirsin. GitHub Pages için `index.ht
 
 MBR is a Turkish-language, single-user project and task tracker for penetration-testing work. It tracks planned work, report and presentation deadlines, notes, and task status. The calendar offers day, week, month, and year views.
 
-On Ubuntu or Debian, install the packages listed above and run `./MBR` from the repository. You can also open `index.html` in a browser. Data stays in the local desktop or browser profile.
+On Ubuntu, download the `.deb` from [GitHub Releases](https://github.com/hacky-sec/MBR/releases/latest) and install it with `sudo apt install ./mbr_1.0.0_all.deb`. Open **MBR** from the application menu. You can also run it from source or open `index.html` in a browser. Data stays in the local desktop or browser profile.
+
+To build the Debian package from source, run `./packaging/build-deb.sh 1.0.0 dist` from the repository root.

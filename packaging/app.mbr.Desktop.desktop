@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=MBR
+GenericName=Monthly Business Review
+Comment=Pentest projelerini ve iş görevlerini takip et
+Exec=/usr/bin/mbr
+Icon=/usr/share/pixmaps/app.mbr.Desktop.png
+Terminal=false
+Categories=Office;ProjectManagement;
+Keywords=MBR;Pentest;Proje;Görev;Takvim;Rapor;
+StartupWMClass=app.mbr.Desktop
