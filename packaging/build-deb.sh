@@ -31,8 +31,8 @@ Section: utils
 Priority: optional
 Architecture: all
 Depends: python3, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1
-Maintainer: hacky-sec <95568490+hacky-sec@users.noreply.github.com>
-Homepage: https://github.com/hacky-sec/MBR
+Maintainer: 0x6df <95568490+0x6df@users.noreply.github.com>
+Homepage: https://github.com/0x6df/MBR
 Description: Local project and task tracker for penetration-testing work
  MBR provides a Turkish desktop interface for project tasks, report and
  presentation deadlines, calendars and recurring weekly work summaries.
